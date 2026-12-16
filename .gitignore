@@ -1,0 +1,4 @@
+__pycache__/
+*.py[cod]
+entry.txt
+/output/

@@ -17,13 +17,34 @@ TEXT = (
 )
 
 
+def validate(text: str) -> str | None:
+    """Return why ``text`` would fail the gate, or None if it passes.
+
+    The gate is UTF-8 text of 1 to 120 characters, one line, not only
+    white space.  This is stricter where strictness is free: no carriage
+    returns or other control characters, and no leading/trailing space,
+    so the judged line is exactly the line written here.
+    """
+    if not 1 <= len(text) <= 120:
+        return f"{len(text)} characters, need 1-120"
+    if not text.strip():
+        return "text is blank"
+    if text != text.strip():
+        return "text has leading or trailing whitespace"
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in text):
+        return "text contains a newline or control character"
+    try:
+        if text.encode("utf-8").decode("utf-8") != text:
+            return "text does not round-trip as UTF-8"
+    except UnicodeEncodeError:
+        return "text is not encodable as UTF-8"
+    return None
+
+
 def main() -> int:
-    if not 1 <= len(TEXT) <= 120:
-        print(f"error: {len(TEXT)} characters, need 1-120", file=sys.stderr)
-        return 1
-    if "\n" in TEXT or not TEXT.strip() or TEXT != TEXT.rstrip():
-        print("error: text must be one non-blank line, no trailing space",
-              file=sys.stderr)
+    problem = validate(TEXT)
+    if problem is not None:
+        print(f"error: {problem}", file=sys.stderr)
         return 1
 
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
@@ -35,10 +56,16 @@ def main() -> int:
     os.chmod(path, 0o644)
 
     with open(path, "rb") as fh:
-        if fh.read() != data:
-            print("error: read-back differs from what was written",
-                  file=sys.stderr)
-            return 1
+        read_back = fh.read()
+    if read_back != data:
+        print("error: read-back differs from what was written",
+              file=sys.stderr)
+        return 1
+    problem = validate(read_back.decode("utf-8"))
+    if problem is not None:
+        print(f"error: read-back fails the gate: {problem}",
+              file=sys.stderr)
+        return 1
     print(f"wrote {path} ({len(TEXT)} characters)")
     return 0
 
